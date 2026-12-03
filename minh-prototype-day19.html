@@ -1,0 +1,1748 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f5f6f2">
+  <title>Gọn việc — Bộ prototype của Vũ Đức Minh</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --ink: #17241f;
+      --muted: #718078;
+      --line: #e7ebe7;
+      --paper: #ffffff;
+      --canvas: #f5f6f2;
+      --green: #1d7655;
+      --green-dark: #15583f;
+      --green-soft: #eaf5ee;
+      --amber: #a96816;
+      --amber-soft: #fff3df;
+      --blue: #386eaa;
+      --blue-soft: #edf4fc;
+      --red: #a84646;
+      --red-soft: #fff0ef;
+      --shadow: 0 24px 70px rgba(27, 46, 37, .13);
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-width: 320px;
+      min-height: 100vh;
+      color: var(--ink);
+      background:
+        radial-gradient(circle at 50% 40%, rgba(216, 229, 218, .68), transparent 36rem),
+        var(--canvas);
+    }
+
+    button, input, textarea { font: inherit; }
+    button { color: inherit; }
+
+    .layout {
+      min-height: 100vh;
+      display: grid;
+      grid-template-columns: minmax(220px, 1fr) 402px minmax(220px, 1fr);
+      align-items: center;
+      gap: clamp(20px, 4vw, 72px);
+      max-width: 1440px;
+      margin: 0 auto;
+      padding: 28px clamp(20px, 4vw, 64px);
+    }
+
+    .side-panel { max-width: 340px; }
+    .eyebrow {
+      color: var(--green);
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: .13em;
+      text-transform: uppercase;
+    }
+    .side-panel h1 {
+      margin: 12px 0 10px;
+      font-size: clamp(26px, 3vw, 38px);
+      line-height: 1.08;
+      letter-spacing: -.04em;
+    }
+    .side-panel p {
+      color: var(--muted);
+      line-height: 1.6;
+      font-size: 14px;
+    }
+    .mode-list { display: grid; gap: 9px; margin: 24px 0; }
+    .mode-choice {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 12px;
+      border: 1px solid #dfe6df;
+      border-radius: 14px;
+      background: rgba(255,255,255,.62);
+      text-align: left;
+      cursor: pointer;
+      transition: border-color .16s, background .16s, transform .16s;
+    }
+    .mode-choice:hover { transform: translateY(-1px); border-color: #9ab8a3; }
+    .mode-choice[aria-pressed="true"] {
+      border-color: var(--green);
+      background: var(--green-soft);
+      box-shadow: inset 0 0 0 1px var(--green);
+    }
+    .mode-letter {
+      display: grid;
+      place-items: center;
+      flex: 0 0 34px;
+      height: 34px;
+      border-radius: 11px;
+      background: white;
+      color: var(--green-dark);
+      font-weight: 800;
+    }
+    .mode-choice strong { display: block; font-size: 13px; }
+    .mode-choice small { display: block; margin-top: 3px; color: var(--muted); font-size: 11px; line-height: 1.35; }
+
+    .side-note {
+      border-left: 2px solid #a9c7af;
+      padding: 2px 0 2px 13px;
+      color: var(--muted);
+      font-size: 12px;
+      line-height: 1.55;
+    }
+    .side-note strong { color: var(--ink); }
+
+    .phone-wrap { display: grid; justify-items: center; }
+    .phone {
+      position: relative;
+      width: 390px;
+      height: min(844px, calc(100dvh - 40px));
+      min-height: 650px;
+      overflow: hidden;
+      border: 8px solid #19211e;
+      border-radius: 39px;
+      background: #fff;
+      box-shadow: var(--shadow), 0 0 0 1px rgba(255,255,255,.8);
+      display: flex;
+      flex-direction: column;
+    }
+    .statusbar {
+      height: 29px;
+      flex: 0 0 29px;
+      padding: 7px 22px 0;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      background: #fff;
+      color: #17241f;
+      font-size: 11px;
+      font-weight: 750;
+    }
+    .status-icons { display: flex; align-items: center; gap: 5px; }
+    .signal { width: 14px; height: 10px; border-bottom: 2px solid currentColor; border-radius: 0 0 8px 8px; position: relative; }
+    .signal::after { content: ""; position: absolute; left: 3px; right: 3px; bottom: 2px; border-bottom: 2px solid currentColor; }
+    .battery { width: 17px; height: 9px; border: 1.5px solid currentColor; border-radius: 3px; position: relative; }
+    .battery::before { content: ""; position: absolute; inset: 1.5px 4px 1.5px 1.5px; border-radius: 1px; background: currentColor; }
+    .battery::after { content: ""; position: absolute; right: -3px; top: 2px; height: 3px; width: 2px; background: currentColor; border-radius: 0 2px 2px 0; }
+
+    .app-header {
+      padding: 7px 20px 11px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid #f1f3f1;
+    }
+    .brand { display: flex; gap: 9px; align-items: center; }
+    .brand-mark {
+      width: 32px;
+      height: 32px;
+      display: grid;
+      place-items: center;
+      border-radius: 11px;
+      background: var(--green);
+      color: white;
+      font-size: 15px;
+      font-weight: 900;
+    }
+    .brand-name { font-size: 14px; font-weight: 800; letter-spacing: -.02em; }
+    .brand-sub { margin-top: 1px; color: var(--muted); font-size: 10px; }
+    .avatar {
+      width: 31px; height: 31px; border-radius: 50%;
+      display: grid; place-items: center;
+      background: #f4e9dc; color: #87592b; font-size: 11px; font-weight: 800;
+    }
+
+    .mode-tabs {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 5px;
+      padding: 9px 18px 8px;
+      border-bottom: 1px solid #f1f3f1;
+    }
+    .mode-tab {
+      border: 0;
+      border-radius: 9px;
+      padding: 7px 5px;
+      background: transparent;
+      color: #728078;
+      font-size: 11px;
+      font-weight: 750;
+      cursor: pointer;
+    }
+    .mode-tab[aria-pressed="true"] { background: var(--green-soft); color: var(--green-dark); }
+    .app-content { flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: 17px 18px 20px; }
+    .app-content::-webkit-scrollbar { width: 4px; }
+    .app-content::-webkit-scrollbar-thumb { background: #dfe6df; border-radius: 5px; }
+
+    .phone-foot {
+      flex: 0 0 19px;
+      display: grid;
+      place-items: center;
+      background: white;
+    }
+    .home-indicator { width: 105px; height: 4px; border-radius: 99px; background: #18211d; }
+
+    .screen-kicker {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 650;
+    }
+    .live-dot { width: 7px; height: 7px; border-radius: 50%; background: #78a982; }
+    h2.screen-title { margin: 9px 0 6px; font-size: 22px; line-height: 1.18; letter-spacing: -.035em; }
+    .screen-copy { margin: 0 0 16px; color: var(--muted); font-size: 12px; line-height: 1.5; }
+    .section-label {
+      margin: 17px 0 8px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      color: #68766d;
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: .07em;
+      text-transform: uppercase;
+    }
+    .section-label .normal-case { text-transform: none; letter-spacing: 0; font-weight: 600; }
+
+    .scenario-card, .note-card, .notification-card, .task-card, .diff-card, .rank-card, .result-card, .info-card {
+      border: 1px solid var(--line);
+      border-radius: 15px;
+      background: #fff;
+    }
+    .scenario-card { padding: 13px; background: #f8faf7; }
+    .scenario-card p { margin: 0; color: #59685f; font-size: 12px; line-height: 1.5; }
+    .scenario-meta { margin-top: 10px; display: flex; gap: 6px; flex-wrap: wrap; }
+    .pill {
+      display: inline-flex; align-items: center; gap: 5px;
+      border-radius: 99px; padding: 5px 8px;
+      background: #f0f3f0; color: #59665f; font-size: 10px; font-weight: 700;
+    }
+    .pill.green { color: var(--green-dark); background: var(--green-soft); }
+    .pill.amber { color: #915d15; background: var(--amber-soft); }
+    .pill.blue { color: #315f92; background: var(--blue-soft); }
+
+    .note-card { overflow: hidden; }
+    .note-head {
+      padding: 11px 12px;
+      display: flex; align-items: center; justify-content: space-between;
+      border-bottom: 1px solid #eff2ef;
+    }
+    .note-head strong { font-size: 11px; }
+    .note-head span { color: var(--muted); font-size: 10px; }
+    .note-body { padding: 11px 12px 12px; }
+    .note-lines { margin: 0; padding: 0 0 0 15px; color: #4c5b52; font-size: 11px; line-height: 1.5; }
+    .note-lines li { margin: 0 0 7px; padding-left: 2px; }
+    .note-lines li:last-child { margin-bottom: 0; }
+    .note-lines .ambiguous { color: #86551b; }
+    .fixture-label { margin-top: 9px; color: #8a938d; font-size: 9px; line-height: 1.4; }
+
+    .notification-card {
+      position: relative;
+      padding: 13px;
+      border-color: #d6e7da;
+      background: linear-gradient(135deg, #f3fbf5, #fff 75%);
+    }
+    .notification-top { display: flex; align-items: flex-start; gap: 9px; }
+    .notification-icon {
+      width: 30px; height: 30px; flex: 0 0 30px;
+      display: grid; place-items: center;
+      border-radius: 10px; background: var(--green); color: white; font-size: 14px;
+    }
+    .notification-copy { flex: 1; }
+    .notification-copy strong { display: block; font-size: 12px; line-height: 1.35; }
+    .notification-copy small { display: block; margin-top: 3px; color: var(--muted); font-size: 10px; }
+    .notification-text { margin: 10px 0 0; color: #55645b; font-size: 11px; line-height: 1.5; }
+
+    .task-list { display: grid; gap: 9px; }
+    .task-card { padding: 11px; }
+    .task-top { display: flex; align-items: flex-start; gap: 9px; }
+    .check-wrap { padding-top: 2px; }
+    input[type="checkbox"] {
+      appearance: none;
+      width: 17px; height: 17px; margin: 0;
+      border: 1.5px solid #b9c4bc; border-radius: 5px; background: white;
+      cursor: pointer; position: relative;
+    }
+    input[type="checkbox"]:checked { border-color: var(--green); background: var(--green); }
+    input[type="checkbox"]:checked::after {
+      content: ""; position: absolute; left: 4px; top: 1px;
+      width: 5px; height: 9px; border: solid white; border-width: 0 2px 2px 0;
+      transform: rotate(45deg);
+    }
+    .task-main { flex: 1; min-width: 0; }
+    .task-title-input {
+      width: 100%; padding: 0; border: 0; outline: 0;
+      color: var(--ink); background: transparent; font-size: 12px; font-weight: 750;
+      line-height: 1.4;
+    }
+    .task-title-input:focus { box-shadow: 0 1px 0 var(--green); }
+    .task-source { margin-top: 5px; color: #87918a; font-size: 10px; line-height: 1.4; }
+    .task-meta { display: flex; gap: 5px; flex-wrap: wrap; margin-top: 9px; }
+    .task-meta input {
+      max-width: 100%; border: 1px solid #e8ece8; border-radius: 7px;
+      padding: 5px 7px; color: #58665e; background: #fbfcfb; font-size: 10px;
+    }
+    .task-meta input:focus { outline: 2px solid #cfe3d3; border-color: #8cb398; }
+    .task-meta input[type="text"] { flex: 1; min-width: 130px; }
+    .uncertainty {
+      display: inline-flex; align-items: center; gap: 5px;
+      margin-top: 8px; color: #8b5a16; font-size: 10px; font-weight: 700;
+    }
+    .uncertainty::before { content: "?"; width: 14px; height: 14px; display: grid; place-items: center; border-radius: 50%; background: var(--amber-soft); }
+
+    .button-row { display: flex; gap: 8px; margin-top: 14px; }
+    .btn {
+      min-height: 40px; display: inline-flex; justify-content: center; align-items: center; gap: 7px;
+      border: 1px solid transparent; border-radius: 11px; padding: 0 13px;
+      background: var(--green); color: white; font-size: 11px; font-weight: 800;
+      cursor: pointer; transition: transform .12s, background .12s, border-color .12s;
+    }
+    .btn:hover { background: var(--green-dark); }
+    .btn:active { transform: scale(.985); }
+    .btn:disabled { opacity: .46; cursor: not-allowed; }
+    .btn.secondary { border-color: #e3e9e3; background: white; color: #45554a; }
+    .btn.secondary:hover { border-color: #a9c3ae; background: #f8fbf8; }
+    .btn.quiet { background: transparent; color: #66746b; }
+    .btn.danger { border-color: #f0d7d4; background: white; color: var(--red); }
+    .btn.small { min-height: 31px; padding: 0 9px; font-size: 10px; border-radius: 9px; }
+    .btn.full { width: 100%; }
+    .text-button {
+      padding: 0; border: 0; color: var(--green); background: transparent;
+      font-size: 10px; font-weight: 800; cursor: pointer;
+    }
+    .text-button:hover { text-decoration: underline; }
+
+    .banner {
+      display: flex; gap: 8px; align-items: flex-start;
+      margin: 10px 0; padding: 9px 10px; border-radius: 10px;
+      color: #52635a; background: #f2f6f2; font-size: 10px; line-height: 1.45;
+    }
+    .banner.warning { color: #805117; background: var(--amber-soft); }
+    .banner.info { color: #335f88; background: var(--blue-soft); }
+    .banner .banner-symbol { flex: 0 0 auto; font-weight: 900; }
+
+    .rank-list { display: grid; gap: 8px; counter-reset: rank; }
+    .rank-card {
+      position: relative;
+      padding: 10px 9px 10px 37px;
+      counter-increment: rank;
+      touch-action: manipulation;
+      transition: box-shadow .15s, border-color .15s, transform .15s;
+    }
+    .rank-card::before {
+      content: counter(rank);
+      position: absolute; left: 10px; top: 11px;
+      width: 20px; height: 20px; display: grid; place-items: center;
+      border-radius: 7px; background: #f0f3f0; color: #617067;
+      font-size: 10px; font-weight: 800;
+    }
+    .rank-card:hover, .rank-card.explained { border-color: #b6d2bc; box-shadow: 0 4px 15px rgba(24, 81, 50, .07); }
+    .rank-top { display: flex; align-items: flex-start; gap: 4px; }
+    .rank-name { flex: 1; font-size: 11px; font-weight: 800; line-height: 1.4; }
+    .info-button {
+      width: 22px; height: 22px; flex: 0 0 22px; margin: -3px -3px 0 0;
+      border: 0; border-radius: 50%; background: #f0f4f0; color: #51705c;
+      font-size: 11px; font-weight: 800; cursor: pointer;
+    }
+    .rank-reason { display: none; margin-top: 7px; color: #5b6d61; font-size: 10px; line-height: 1.45; }
+    .rank-card.explained .rank-reason { display: block; }
+    @media (hover: hover) {
+      .rank-list[data-autonomy="ai"] .rank-card:hover .rank-reason { display: block; }
+    }
+    .rank-details { display: flex; align-items: center; justify-content: space-between; gap: 5px; margin-top: 7px; }
+    .rank-controls { display: flex; gap: 4px; }
+    .icon-button {
+      width: 25px; height: 25px; display: grid; place-items: center;
+      border: 1px solid #e8ece8; border-radius: 7px; background: white;
+      color: #64736a; font-size: 12px; cursor: pointer;
+    }
+    .icon-button:hover { border-color: #a9c3ae; color: var(--green-dark); }
+    .hold-hint { color: #8a958d; font-size: 9px; }
+    .rank-card.hold-active { transform: scale(.99); border-color: #70a17d; }
+    .pending-task {
+      margin-top: 10px; padding: 11px; border: 1px dashed #d8c69f;
+      border-radius: 12px; background: #fffcf5;
+    }
+    .pending-task strong { display: block; color: #6f501d; font-size: 11px; }
+    .pending-task p { margin: 5px 0 0; color: #867758; font-size: 10px; line-height: 1.45; }
+
+    .diff-card { margin-bottom: 9px; padding: 11px; }
+    .diff-title { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .diff-title strong { font-size: 11px; }
+    .diff-label { color: #927144; font-size: 9px; font-weight: 800; text-transform: uppercase; }
+    .diff-line { margin-top: 9px; padding: 8px; border-radius: 8px; font-size: 10px; line-height: 1.45; }
+    .diff-old { color: #8a5d5a; background: #fff4f3; text-decoration-color: #d28d86; }
+    .diff-new { color: #286044; background: #edf7ef; }
+    .diff-line small { display: block; margin-bottom: 3px; color: #7d8981; font-size: 8px; font-weight: 800; text-transform: uppercase; }
+    .answer-group { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 9px; }
+    .answer-button {
+      min-height: 34px; padding: 5px; border: 1px solid #e3e9e3; border-radius: 8px;
+      background: white; color: #5b695f; font-size: 9px; font-weight: 700; cursor: pointer;
+    }
+    .answer-button[aria-pressed="true"] { border-color: #82ac8c; color: var(--green-dark); background: var(--green-soft); }
+    .diff-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+    .edit-area {
+      width: 100%; min-height: 58px; margin-top: 8px; padding: 8px;
+      border: 1px solid #cbd9ce; border-radius: 8px; resize: vertical;
+      color: var(--ink); font-size: 11px; line-height: 1.45;
+    }
+    .edit-area:focus { outline: 2px solid #d4e7d8; }
+    .status-chip { color: #748078; font-size: 9px; font-weight: 700; }
+
+    .success-mark {
+      width: 48px; height: 48px; display: grid; place-items: center;
+      border-radius: 16px; background: var(--green-soft); color: var(--green);
+      font-size: 24px; font-weight: 900;
+    }
+    .result-card { margin-top: 14px; padding: 13px; }
+    .result-card h3 { margin: 0 0 9px; font-size: 12px; }
+    .result-row { display: flex; gap: 9px; padding: 9px 0; border-top: 1px solid #eff2ef; }
+    .result-row:first-of-type { border-top: 0; }
+    .result-num { color: #849087; font-size: 10px; font-weight: 800; }
+    .result-row strong { display: block; font-size: 10px; line-height: 1.4; }
+    .result-row small { display: block; margin-top: 3px; color: var(--muted); font-size: 9px; line-height: 1.4; }
+    .empty-note { padding: 13px; border: 1px dashed #dfe6df; border-radius: 12px; color: var(--muted); font-size: 11px; text-align: center; }
+
+    .home-welcome { display: flex; justify-content: space-between; align-items: flex-start; }
+    .home-welcome h2 { margin: 4px 0 0; font-size: 23px; letter-spacing: -.04em; }
+    .home-welcome p { margin: 0; color: var(--muted); font-size: 10px; }
+    .bell-button {
+      width: 35px; height: 35px; border: 1px solid var(--line); border-radius: 12px;
+      background: white; color: var(--green-dark); font-size: 15px; cursor: pointer;
+    }
+    .home-summary {
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      margin: 14px 0; padding: 14px; border-radius: 15px;
+      background: var(--green-soft);
+    }
+    .home-summary strong { display: block; font-size: 12px; }
+    .home-summary small { display: block; margin-top: 4px; color: #64746a; font-size: 10px; }
+    .summary-count { color: var(--green-dark); font-size: 22px; font-weight: 850; }
+    .home-filters { display: flex; gap: 7px; margin: 14px 0; }
+    .home-filter {
+      padding: 7px 10px; border: 1px solid var(--line); border-radius: 99px;
+      background: white; color: #738078; font-size: 10px; font-weight: 750;
+    }
+    .home-filter.active { border-color: #bed6c3; background: var(--green-soft); color: var(--green-dark); }
+    .home-task {
+      display: flex; align-items: flex-start; gap: 10px; padding: 11px 1px;
+      border-bottom: 1px solid #eef1ee;
+    }
+    .home-task.dragging { opacity: .48; }
+    .home-task.drag-target { border-top: 2px solid var(--green); }
+    .home-task-check { width: 17px; height: 17px; margin-top: 1px; border: 1.5px solid #bec9c0; border-radius: 50%; }
+    .home-task-content { flex: 1; min-width: 0; }
+    .home-task strong { display: block; font-size: 11px; line-height: 1.4; }
+    .home-task small { display: block; margin-top: 4px; color: var(--muted); font-size: 9px; }
+    .home-task-hint { display: block; margin-top: 4px; color: #9aa39c; font-size: 8px; }
+    .home-task-drag {
+      min-width: 28px; min-height: 32px; margin: -6px -4px 0 0; border: 0;
+      background: transparent; color: #89958d; font-size: 17px; cursor: grab;
+      touch-action: none; user-select: none;
+    }
+    .home-task-drag:active { cursor: grabbing; }
+    .home-empty {
+      padding: 23px 15px; border: 1px dashed #dfe6df; border-radius: 14px;
+      color: #718078; text-align: center;
+    }
+    .home-empty strong { display: block; color: #46564c; font-size: 11px; }
+    .home-empty p { margin: 6px 0 0; font-size: 10px; line-height: 1.45; }
+    .bottom-nav {
+      display: grid; grid-template-columns: repeat(3, 1fr);
+      margin: 16px -18px -20px; padding: 10px 12px 8px;
+      border-top: 1px solid #edf0ed; background: white;
+    }
+    .bottom-nav span { color: #859088; font-size: 9px; text-align: center; }
+    .bottom-nav .selected { color: var(--green); font-weight: 800; }
+    .push-banner {
+      position: absolute; z-index: 20; left: 13px; right: 13px; top: 128px;
+      display: flex; align-items: flex-start; gap: 9px; padding: 12px;
+      border: 1px solid #d8e6db; border-radius: 16px;
+      background: rgba(255,255,255,.97); box-shadow: 0 12px 30px rgba(24,45,33,.2);
+      animation: toast-in .25s ease-out;
+    }
+    .push-banner-copy { flex: 1; min-width: 0; }
+    .push-banner-copy strong { display: block; font-size: 11px; }
+    .push-banner-copy p { margin: 4px 0 0; color: #627067; font-size: 10px; line-height: 1.4; }
+    .push-banner-actions { display: flex; gap: 5px; align-items: center; }
+    .push-dismiss { border: 0; background: transparent; color: #7e8981; font-size: 17px; cursor: pointer; }
+    .chat-head { display: flex; align-items: center; gap: 9px; margin: -4px 0 14px; }
+    .back-button { width: 30px; height: 30px; border: 0; border-radius: 9px; background: #f2f5f2; color: #536159; cursor: pointer; }
+    .chat-head strong { display: block; font-size: 12px; }
+    .chat-head small { display: block; margin-top: 2px; color: var(--muted); font-size: 9px; }
+    .chat-stream { display: grid; gap: 12px; }
+    .chat-bubble {
+      max-width: 94%; padding: 12px; border: 1px solid var(--line); border-radius: 14px;
+      background: #f8faf8; color: #48574e; font-size: 11px; line-height: 1.5;
+    }
+    .chat-bubble.user { justify-self: end; background: var(--green-soft); border-color: #deebe0; }
+    .chat-bubble p { margin: 0; }
+    .suggestion-link {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      margin-top: 8px; padding: 9px; border: 1px solid #dce9df; border-radius: 10px;
+      background: white; color: var(--green-dark); text-decoration: none; font-size: 10px; font-weight: 800;
+    }
+    .suggestion-link:hover { border-color: #8db598; background: #f7fbf7; }
+    .suggestion-link small { display: block; margin-top: 3px; color: #7b887f; font-size: 9px; font-weight: 500; }
+    .chat-compose {
+      display: flex; gap: 7px; margin-top: 15px; padding: 7px;
+      border: 1px solid var(--line); border-radius: 12px; background: white;
+    }
+    .chat-compose input { flex: 1; min-width: 0; border: 0; outline: 0; color: #78847c; font-size: 10px; }
+    .chat-compose button { width: 29px; height: 29px; border: 0; border-radius: 9px; background: var(--green); color: white; }
+    .editor-top { display: flex; align-items: center; gap: 8px; margin: -4px 0 14px; }
+    .editor-top h2 { flex: 1; margin: 0; font-size: 16px; }
+    .star-button { width: 32px; height: 32px; border: 1px solid var(--line); border-radius: 50%; background: white; font-size: 16px; }
+    .reminder-editor {
+      padding: 13px; border: 1px solid #eef0ee; border-radius: 20px; background: white;
+    }
+    .editor-title {
+      width: 100%; min-height: 66px; padding: 6px 2px 12px; resize: vertical;
+      border: 0; border-bottom: 1px solid #e8ebe8; outline: 0; color: var(--ink);
+      font-size: 17px; font-weight: 650; line-height: 1.4;
+    }
+    .editor-title[readonly] { background: #fbfcfb; color: #536157; }
+    .editor-label { display: block; margin: 8px 0 2px; color: #7b877f; font-size: 9px; font-weight: 750; }
+    .review-title-input { margin-top: 8px; padding: 7px 5px; border-bottom: 1px solid #dfe6df; }
+    .question-label { color: #4a594f; font-size: 10px; }
+    .editor-title:focus { border-bottom-color: #85ae90; }
+    .editor-source { padding: 9px 1px; color: #7b877f; font-size: 9px; line-height: 1.45; }
+    .editor-field {
+      display: grid; grid-template-columns: 23px 1fr; align-items: center; gap: 9px;
+      min-height: 48px; border-top: 1px solid #e9ece9; color: #3c4941; font-size: 11px;
+    }
+    .editor-icon { color: #59695f; font-size: 15px; text-align: center; }
+    .editor-field label { display: flex; justify-content: space-between; align-items: center; gap: 7px; }
+    .editor-field input[type="date"], .editor-field input[type="time"] {
+      width: 142px; border: 0; outline: 0; background: transparent;
+      color: #435148; font-size: 10px; text-align: right;
+    }
+    .editor-field select {
+      max-width: 175px; border: 0; outline: 0; background: transparent;
+      color: #435148; font-size: 10px; text-align: right;
+    }
+    .editor-field input[type="date"]:focus, .editor-field input[type="time"]:focus { color: var(--green-dark); }
+    .editor-muted { color: #8b958e; }
+    .editor-actions { display: flex; gap: 8px; margin-top: 14px; }
+    .editor-actions .btn { flex: 1; }
+    .draft-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; margin-bottom: 13px; }
+    .draft-heading h2 { margin: 4px 0 0; font-size: 19px; letter-spacing: -.03em; }
+    .draft-heading p { margin: 4px 0 0; color: var(--muted); font-size: 10px; line-height: 1.4; }
+    .draft-row {
+      padding: 11px; border: 1px solid var(--line); border-radius: 13px; background: white;
+    }
+    .draft-row + .draft-row { margin-top: 8px; }
+    .draft-row.priority { position: relative; }
+    .draft-row.priority::before {
+      content: attr(data-position); position: absolute; left: 10px; top: 11px;
+      width: 19px; height: 19px; display: grid; place-items: center;
+      border-radius: 7px; background: var(--green-soft); color: var(--green-dark);
+      font-size: 9px; font-weight: 850;
+    }
+    .draft-row.priority .draft-title-input { padding-left: 24px; }
+    .draft-row.priority.has-reason { border-color: #b7d1bc; box-shadow: 0 4px 14px rgba(24,81,50,.07); }
+    .draft-row-top { display: flex; align-items: flex-start; gap: 5px; }
+    .draft-row-top .draft-title-input { flex: 1; }
+    .priority-explain {
+      width: 22px; height: 22px; flex: 0 0 22px; margin-top: -3px;
+      border: 0; border-radius: 50%; background: #f0f4f0; color: #51705c;
+      font-size: 11px; font-weight: 800; cursor: pointer;
+    }
+    .draft-row .task-source { margin-left: 0; }
+    .draft-row .task-meta { margin-top: 8px; }
+    .draft-row .task-meta input[type="date"], .draft-row .task-meta input[type="time"] { min-width: 0; flex: 1; }
+    .draft-row .task-meta label { display: grid; gap: 3px; color: #829087; font-size: 8px; }
+    .priority-reason { display: none; margin: 8px 0 0 24px; color: #5b6d61; font-size: 9px; line-height: 1.45; }
+    .draft-row.has-reason .priority-reason { display: block; }
+    @media (hover: hover) {
+      .priority-list .draft-row.priority:hover .priority-reason { display: block; }
+    }
+    .priority-controls { display: flex; gap: 5px; margin: 8px 0 0 24px; }
+    .priority-controls .icon-button { width: 28px; height: 26px; }
+    .draft-footer { position: sticky; bottom: -20px; margin: 14px -18px -20px; padding: 11px 18px 14px; background: rgba(255,255,255,.96); border-top: 1px solid #edf0ed; }
+    .clarify-modal {
+      position: absolute; z-index: 30; inset: 58px 10px 23px; overflow-y: auto;
+      padding: 15px; border: 1px solid #e1e8e1; border-radius: 20px;
+      background: white; box-shadow: 0 16px 50px rgba(16,35,23,.24);
+    }
+    .clarify-modal h2 { margin: 0; font-size: 17px; }
+    .clarify-modal > p { margin: 6px 0 12px; color: var(--muted); font-size: 10px; line-height: 1.45; }
+    .modal-close { float: right; border: 0; background: #f2f5f2; border-radius: 50%; width: 27px; height: 27px; cursor: pointer; }
+
+    .toast {
+      position: absolute; z-index: 20; left: 12px; right: 12px; top: 38px;
+      display: flex; align-items: flex-start; gap: 9px;
+      padding: 11px; border: 1px solid #d8e6db; border-radius: 14px;
+      background: rgba(255,255,255,.97); box-shadow: 0 10px 26px rgba(24,45,33,.17);
+      animation: toast-in .25s ease-out;
+    }
+    .toast p { flex: 1; margin: 0; color: #4d5d53; font-size: 10px; line-height: 1.4; }
+    .toast strong { display: block; margin-bottom: 2px; color: var(--ink); font-size: 11px; }
+    .toast button { border: 0; background: transparent; color: #7b877f; font-size: 16px; cursor: pointer; }
+    @keyframes toast-in { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: translateY(0); } }
+
+    .right-note { display: grid; gap: 11px; }
+    .info-card { padding: 14px; background: rgba(255,255,255,.74); }
+    .info-card h2 { margin: 0 0 7px; font-size: 13px; }
+    .info-card p, .info-card li { color: var(--muted); font-size: 11px; line-height: 1.5; }
+    .info-card p { margin: 0; }
+    .info-card ul { margin: 8px 0 0; padding-left: 16px; }
+    .reset-link { margin-top: 9px; }
+
+    @media (max-width: 930px) {
+      .layout { grid-template-columns: minmax(190px, 1fr) 402px; gap: 20px; padding: 18px; }
+      .right-note { display: none; }
+      .side-panel h1 { font-size: 28px; }
+    }
+    @media (max-width: 650px) {
+      body { background: white; }
+      .layout { display: block; min-height: 100dvh; padding: 0; }
+      .side-panel, .right-note { display: none; }
+      .phone-wrap { display: block; }
+      .phone {
+        width: 100%;
+        height: 100dvh;
+        min-height: 580px;
+        border: 0;
+        border-radius: 0;
+        box-shadow: none;
+      }
+      .statusbar { padding-left: max(22px, env(safe-area-inset-left)); padding-right: max(22px, env(safe-area-inset-right)); }
+      .app-content { padding-bottom: max(20px, env(safe-area-inset-bottom)); }
+    }
+    @media (max-height: 720px) and (min-width: 651px) {
+      .phone { height: calc(100dvh - 24px); min-height: 600px; }
+      .layout { padding-top: 12px; padding-bottom: 12px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; transition-duration: .01ms !important; }
+    }
+  </style>
+</head>
+<body>
+  <main class="layout">
+    <aside class="side-panel" aria-label="Các cách thử nghiệm">
+      <div class="eyebrow">Vũ Đức Minh · 2A202603673 · Lab 19</div>
+      <h1>Việc nào<br>nên làm trước?</h1>
+      <p>Ba cách tương tác khác nhau, cùng một ghi chú và cùng quyền quyết định cuối cùng thuộc về An.</p>
+      <nav class="mode-list" aria-label="Chọn prototype">
+        <button class="mode-choice" data-mode="A" aria-pressed="true">
+          <span class="mode-letter">A</span><span><strong>AI gom việc cuối ngày</strong><small>AI gợi ý · An chọn và tự xếp</small></span>
+        </button>
+        <button class="mode-choice" data-mode="B" aria-pressed="false">
+          <span class="mode-letter">B</span><span><strong>AI hỏi sau khi thêm</strong><small>An tạo nháp · AI làm rõ bằng diff</small></span>
+        </button>
+        <button class="mode-choice" data-mode="C" aria-pressed="false">
+          <span class="mode-letter">C</span><span><strong>AI gợi ý thứ tự</strong><small>AI nêu căn cứ · An xem và chỉnh</small></span>
+        </button>
+      </nav>
+      <div class="side-note"><strong>Dữ liệu tổng hợp giả lập.</strong> Mẩu viết tắt và các điểm thiếu thông tin được thêm để thử cách prototype thể hiện bất định; không phải lời kể mới từ người tham gia Lab 17.</div>
+    </aside>
+
+    <section class="phone-wrap" aria-label="Prototype điện thoại">
+      <div class="phone">
+        <div class="statusbar"><span>17:00</span><span class="status-icons"><i class="signal"></i><i class="battery"></i></span></div>
+        <header class="app-header">
+          <div class="brand"><div class="brand-mark">g</div><div><div class="brand-name">Gọn việc</div><div class="brand-sub">Ghi chú · Việc cần theo dõi</div></div></div>
+          <div class="avatar" aria-label="Người dùng An">AN</div>
+        </header>
+        <nav class="mode-tabs" aria-label="Chuyển phương án">
+          <button class="mode-tab" data-mode="A" aria-pressed="true">A · Gom việc</button>
+          <button class="mode-tab" data-mode="B" aria-pressed="false">B · Làm rõ</button>
+          <button class="mode-tab" data-mode="C" aria-pressed="false">C · Xếp thứ tự</button>
+        </nav>
+        <div class="app-content" id="screen" tabindex="-1"></div>
+        <div class="phone-foot"><div class="home-indicator"></div></div>
+        <div id="toast-root" aria-live="polite"></div>
+      </div>
+    </section>
+
+    <aside class="right-note">
+      <div class="info-card">
+        <h2>Bộ prototype của Minh</h2>
+        <p>Ba option A/B/C do Vũ Đức Minh dựng trong cùng site để một tester trải nghiệm trọn bộ. An xem lại ghi chú họp lúc cuối ngày; chỉ thông tin có trong ghi chú mới được dùng làm căn cứ.</p>
+      </div>
+      <div class="info-card">
+        <h2>Điều prototype không làm</h2>
+        <ul><li>Không gọi AI, API hay gửi push thật.</li><li>Không tự lưu việc hoặc tự đặt deadline.</li><li>Không có thứ tự “đúng” nếu dữ liệu chưa đủ.</li></ul>
+      </div>
+      <div class="info-card">
+        <h2>Thử lại</h2>
+        <p>Mỗi option có thể reset về ghi chú ban đầu. Chuyển option cũng tạo lượt mới để so sánh độc lập. Bộ của thành viên còn lại chưa nằm trong site này.</p>
+        <button class="text-button reset-link" id="reset-side">Đặt lại prototype</button>
+      </div>
+    </aside>
+  </main>
+
+  <script>
+    const tasks = [
+      {
+        id: "survey",
+        title: "Tổng hợp kết quả khảo sát",
+        due: "Thứ Năm 15/10 · 23:00",
+        dueDate: "2026-10-15",
+        dueTime: "23:00",
+        source: "“An tổng hợp kết quả khảo sát, gửi cho nhóm trước 23:00 thứ Năm.”",
+        tag: "Hạn được ghi rõ",
+        confirmed: true
+      },
+      {
+        id: "sources",
+        title: "Kiểm tra nguồn số liệu cho phần nhận xét",
+        due: "Chưa có hạn trong ghi chú",
+        dueDate: "",
+        dueTime: "",
+        source: "“An kiểm tra lại nguồn số liệu để bổ sung vào phần nhận xét.”",
+        tag: "Thiếu thời hạn",
+        confirmed: true
+      },
+      {
+        id: "analysis",
+        title: "Phác thảo nhận xét so sánh hai nhóm",
+        due: "Chưa rõ quan hệ với phần slide",
+        dueDate: "",
+        dueTime: "",
+        source: "“An: brainstorm NX 2 nhóm; BC cột? trước slide?”",
+        tag: "Ghi tắt · cần xác nhận",
+        confirmed: false
+      }
+    ];
+
+    const state = {
+      mode: "A",
+      stage: "home",
+      toast: null,
+      notificationVisible: true,
+      clarifyAvailable: false,
+      clarifyOpen: false,
+      savedTodos: [],
+      savedIds: new Set(),
+      draftIds: [],
+      singleDraftId: null,
+      draftOrigin: "chat",
+      bTask: null,
+      selected: new Set(["survey", "sources"]),
+      drafts: {},
+      clarify: { title: "pending", relation: "pending" },
+      editedAnalysis: tasks[2].title,
+      order: ["survey", "sources"],
+      saved: false,
+      expandedReasons: new Set()
+    };
+
+    const screen = document.getElementById("screen");
+    const toastRoot = document.getElementById("toast-root");
+    const optionNames = {
+      A: "AI gom việc cuối ngày",
+      B: "AI hỏi sau khi thêm",
+      C: "AI gợi ý thứ tự"
+    };
+    const taskById = id => tasks.find(task => task.id === id);
+    const taskTitle = id => id === "analysis" && state.clarify.title === "accepted"
+      ? state.editedAnalysis
+      : state.drafts[id]?.title || taskById(id).title;
+    const escapeHtml = value => String(value).replace(/[&<>"']/g, char => ({
+      "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+    }[char]));
+
+    function resetState(mode = state.mode) {
+      state.mode = mode;
+      state.stage = "home";
+      state.toast = null;
+      state.notificationVisible = mode !== "B";
+      state.clarifyAvailable = false;
+      state.clarifyOpen = false;
+      state.savedTodos = mode === "A" ? [] : tasks.map(task => ({
+        id: task.id,
+        title: task.title,
+        dueDate: task.dueDate,
+        dueTime: task.dueTime,
+        reminder: "none",
+        repeat: "none"
+      }));
+      state.savedIds = new Set(state.savedTodos.map(item => item.id));
+      state.draftIds = [];
+      state.singleDraftId = null;
+      state.draftOrigin = "chat";
+      state.bTask = null;
+      state.selected = new Set(["survey", "sources"]);
+      state.drafts = {};
+      state.clarify = { title: "pending", relation: "pending" };
+      state.editedAnalysis = tasks[2].title;
+      state.order = mode === "A" ? ["survey", "sources"] : ["survey", "sources", "analysis"];
+      if (mode !== "A") state.clarify.title = "accepted";
+      state.saved = false;
+      state.expandedReasons = new Set();
+      render();
+    }
+
+    function updateModeButtons() {
+      document.querySelectorAll("[data-mode]").forEach(button => {
+        button.setAttribute("aria-pressed", String(button.dataset.mode === state.mode));
+      });
+    }
+
+    function noteCard() {
+      return `
+        <div class="section-label"><span>Ghi chú cuộc họp</span><span class="normal-case">12/10 · 16:00</span></div>
+        <article class="note-card">
+          <div class="note-head"><strong>Họp nhóm dự án</strong><span>Thứ Hai · 12/10</span></div>
+          <div class="note-body">
+            <ul class="note-lines">
+              <li>An tổng hợp kết quả khảo sát, gửi cho nhóm trước <strong>23:00 thứ Năm 15/10</strong>.</li>
+              <li>Bình hoàn thiện bố cục slide sau khi nhận số liệu.</li>
+              <li>Cô góp ý phần nhận xét cần so sánh hai nhóm; biểu đồ cột là một ý tưởng.</li>
+              <li>An kiểm tra lại nguồn số liệu để bổ sung vào phần nhận xét; chưa chốt hạn.</li>
+              <li class="ambiguous">An: “brainstorm NX 2 nhóm; BC cột? trước slide?”</li>
+              <li>Nhóm trao đổi cách trình bày ở buổi họp tới; chưa phân công.</li>
+            </ul>
+            <div class="fixture-label">Ghi chú và dòng viết tắt là dữ liệu tổng hợp giả lập cho prototype.</div>
+          </div>
+        </article>`;
+    }
+
+    function draftValue(id) {
+      const task = taskById(id);
+      return {
+        title: task.title,
+        dueDate: task.dueDate,
+        dueTime: task.dueTime,
+        ...(state.drafts[id] || {})
+      };
+    }
+
+    function deadlineText(date, time) {
+      if (!date) return "Chưa đặt hạn";
+      const [year, month, day] = date.split("-");
+      return `${day}/${month}/${year}${time ? ` · ${time}` : ""}`;
+    }
+
+    function homeScreen() {
+      const todos = state.savedTodos.length
+        ? `<div class="task-list" id="home-task-list">${state.savedTodos.map(item => `<article class="home-task" data-home-task="${escapeHtml(item.id)}"><span class="home-task-check" aria-hidden="true"></span><div class="home-task-content"><strong>${escapeHtml(item.title)}</strong><small>${escapeHtml(deadlineText(item.dueDate, item.dueTime))}</small><small class="home-task-hint">Giữ và kéo để sắp xếp</small></div><button class="home-task-drag" data-home-drag="${escapeHtml(item.id)}" aria-label="Giữ và kéo để sắp xếp ${escapeHtml(item.title)}">⠿</button></article>`).join("")}</div>`
+        : `<div class="home-empty"><strong>Chưa có việc nào trong danh sách</strong><p>Việc bạn duyệt từ ghi chú sẽ xuất hiện ở đây.</p></div>`;
+      const summaryText = state.mode === "A"
+        ? (state.savedTodos.length ? "Đã lưu trong phiên này" : "Một chỗ để bắt đầu")
+        : "Ba việc đã có từ A · mô phỏng";
+      const primaryAction = state.mode === "B"
+        ? state.savedIds.has("manual-b")
+          ? `<button class="btn full" data-action="review-b-task">Xem gợi ý làm rõ việc mới</button>`
+          : `<button class="btn full" data-action="start-b-add">＋ Thêm việc</button>`
+        : state.mode === "C"
+          ? `<button class="btn full" data-action="open-push">Xem gợi ý sắp xếp</button>`
+          : `<button class="btn full" data-action="show-push">＋ Tạo việc / xem thông báo</button>`;
+      return `
+        <div class="home-screen">
+          <div class="home-welcome"><div><p>Thứ Hai · 12 tháng 10</p><h2>Chào An</h2></div><button class="bell-button" data-action="show-push" aria-label="Mở thông báo">🔔</button></div>
+          <div class="home-summary"><div><strong>Việc của bạn</strong><small>${summaryText}</small></div><span class="summary-count">${state.savedTodos.length}</span></div>
+          <div class="home-filters"><span class="home-filter active">Hôm nay</span><span class="home-filter">Sắp tới</span><span class="home-filter">Đã xong</span></div>
+          <div class="section-label"><span>Danh sách việc</span><span class="normal-case">Từ ghi chú họp</span></div>
+          ${todos}
+          <div class="button-row">${primaryAction}</div>
+          <nav class="bottom-nav" aria-label="Điều hướng ứng dụng"><span class="selected">▦<br>Việc</span><span>◷<br>Lịch</span><span>☻<br>Tài khoản</span></nav>
+        </div>`;
+    }
+
+    function pushBanner() {
+      const copy = state.mode === "A"
+        ? "AI đã nhận diện vài việc có thể cần theo dõi từ ghi chú họp."
+        : state.mode === "B"
+          ? "Thêm một việc mẫu vào Todo; AI sẽ gửi gợi ý làm rõ sau khi bạn lưu."
+          : "C: AI phát hiện một số việc bạn có thể sắp xếp lại để tối ưu thời gian.";
+      return `<div class="push-banner" role="status">
+        <div class="notification-icon">✦</div>
+        <div class="push-banner-copy"><strong>Gọn việc · Ghi chú cuộc họp</strong><p>${copy}</p></div>
+        <div class="push-banner-actions"><button class="btn small" data-action="open-push">Mở</button><button class="push-dismiss" data-action="dismiss-push" aria-label="Đóng">×</button></div>
+      </div>`;
+    }
+
+    function chatSuggestion(id) {
+      const task = taskById(id);
+      const alreadyAdded = state.savedIds.has(id);
+      const label = id === "analysis" ? "Kiểm tra mẩu ghi tắt" : `Thêm việc: ${task.title}`;
+      const details = id === "survey" ? "Hạn trong ghi chú: 15/10, 23:00" : id === "sources" ? "Chưa thấy thời hạn" : "Nội dung có thể chưa chính xác";
+      return alreadyAdded
+        ? `<div class="suggestion-link"><span>${escapeHtml(label)}<small>Đã thêm vào Todo</small></span><span>✓</span></div>`
+        : `<a class="suggestion-link" href="#" data-add-task="${id}"><span>${escapeHtml(label)}<small>${escapeHtml(details)}</small></span><span aria-hidden="true">＋</span></a>`;
+    }
+
+    function chatScreen() {
+      return `
+        <div class="chat-head"><button class="back-button" data-action="return-home" aria-label="Quay lại">←</button><div class="notification-icon">✦</div><div><strong>Gợi ý từ ghi chú</strong><small>AI · Đề xuất để bạn kiểm tra</small></div></div>
+        <div class="chat-stream">
+          <div class="chat-bubble user"><p>Giúp mình xem lại việc cần theo dõi từ buổi họp.</p></div>
+          <div class="chat-bubble"><p>Mình thấy hai việc được ghi rõ cho An và một dòng viết tắt có thể là việc khác. Đây là gợi ý từ nội dung ghi chú, chưa thêm gì vào Todo.</p></div>
+          <div class="chat-bubble">
+            <p>Chọn một gợi ý để mở bản nháp. Bạn có thể sửa tên việc và ngày/giờ trước khi lưu.</p>
+            ${chatSuggestion("survey")}
+            ${chatSuggestion("sources")}
+            <div class="banner warning"><span class="banner-symbol">?</span><span>Dòng “brainstorm NX 2 nhóm...” chưa đủ rõ để tự thêm thành việc.</span></div>
+            ${chatSuggestion("analysis")}
+          </div>
+          <div class="chat-bubble"><p>Không có deadline trong ghi chú? Để trống hoặc tự thêm nếu bạn biết; mình sẽ không tự đoán.</p></div>
+        </div>
+        <div class="chat-compose"><input aria-label="Tin nhắn" placeholder="Hỏi thêm về ghi chú..." disabled><button aria-label="Gửi" disabled>↑</button></div>`;
+    }
+
+    function singleTaskDraftScreen() {
+      const task = taskById(state.singleDraftId);
+      const value = draftValue(task.id);
+      const sourceIsUnclear = task.id === "analysis";
+      return `
+        <div class="editor-top"><button class="back-button" data-action="cancel-single" aria-label="Quay lại chat">←</button><h2>Todo · Bản nháp</h2><button class="star-button" aria-label="Đánh dấu sao">☆</button></div>
+        <div class="screen-kicker"><span class="live-dot"></span> Chưa lưu · Chỉ bạn quyết định</div>
+        <div class="reminder-editor">
+          <textarea class="editor-title" id="single-title" aria-label="Tên việc">${escapeHtml(value.title)}</textarea>
+          <div class="editor-source">Nguồn ghi chú: ${escapeHtml(task.source)}</div>
+          <div class="editor-field"><span class="editor-icon">▦</span><label><span>Ngày</span><input id="single-date" type="date" value="${escapeHtml(value.dueDate || "")}" aria-label="Ngày đến hạn"></label></div>
+          <div class="editor-field"><span class="editor-icon">◷</span><label><span>Giờ</span><input id="single-time" type="time" value="${escapeHtml(value.dueTime || "")}" aria-label="Giờ đến hạn"></label></div>
+          <div class="editor-field editor-muted"><span class="editor-icon">♧</span><span>Nhắc trước <span style="float:right">Chưa đặt</span></span></div>
+          <div class="editor-field editor-muted"><span class="editor-icon">↻</span><span>Lặp lại <span style="float:right">Không lặp</span></span></div>
+          ${sourceIsUnclear ? `<div class="banner warning"><span class="banner-symbol">?</span><span>Đây chỉ là cách AI diễn giải dòng viết tắt. Hạn và quan hệ với việc của Bình chưa được ghi rõ.</span></div>` : ""}
+        </div>
+        ${!value.dueDate ? `<div class="fixture-label">Không có ngày đến hạn trong ghi chú. Ngày và giờ để trống không ngăn bạn lưu.</div>` : ""}
+        <div class="editor-actions"><button class="btn secondary" data-action="cancel-single">Hủy</button><button class="btn" data-action="save-single">Lưu Todo</button></div>`;
+    }
+
+    function newBTask() {
+      return {
+        id: "manual-b",
+        rawTitle: "Hoàn thiện nhận xét",
+        suggestedTitle: "Hoàn thiện nhận xét so sánh hai nhóm",
+        title: "Hoàn thiện nhận xét",
+        dueDate: "",
+        dueTime: "",
+        reminder: "none",
+        repeat: "none",
+        relation: "pending",
+        choice: "pending"
+      };
+    }
+
+    function bTaskFields() {
+      const task = state.bTask;
+      return `<div class="editor-field"><span class="editor-icon">▦</span><label><span>Ngày</span><input type="date" data-b-field="dueDate" value="${escapeHtml(task.dueDate)}" aria-label="Ngày đến hạn"></label></div>
+        <div class="editor-field"><span class="editor-icon">◷</span><label><span>Giờ</span><input type="time" data-b-field="dueTime" value="${escapeHtml(task.dueTime)}" aria-label="Giờ đến hạn"></label></div>
+        <div class="editor-field"><span class="editor-icon">♧</span><label><span>Nhắc trước</span><select data-b-field="reminder" aria-label="Nhắc trước"><option value="none" ${task.reminder === "none" ? "selected" : ""}>Chưa đặt</option><option value="5m" ${task.reminder === "5m" ? "selected" : ""}>5 phút trước</option><option value="1h" ${task.reminder === "1h" ? "selected" : ""}>1 giờ trước</option><option value="1d" ${task.reminder === "1d" ? "selected" : ""}>1 ngày trước</option></select></label></div>
+        <div class="editor-field"><span class="editor-icon">↻</span><label><span>Lặp lại</span><select data-b-field="repeat" aria-label="Lặp lại"><option value="none" ${task.repeat === "none" ? "selected" : ""}>Không lặp</option><option value="daily" ${task.repeat === "daily" ? "selected" : ""}>Hằng ngày</option><option value="weekly" ${task.repeat === "weekly" ? "selected" : ""}>Hằng tuần</option></select></label></div>`;
+    }
+
+    function bAddScreen() {
+      return `<div class="editor-top"><button class="back-button" data-action="cancel-b-add" aria-label="Quay lại Home">←</button><h2>Todo · Thêm việc</h2><span></span></div>
+        <div class="screen-kicker"><span class="live-dot"></span> Chưa lưu · nội dung mẫu cố định</div>
+        <div class="chat-bubble"><p>Trong prototype này, nội dung việc mới được cố định để thử luồng; bạn vẫn có thể đặt ngày, giờ, nhắc trước và lặp lại.</p></div>
+        <div class="reminder-editor">
+          <label class="editor-label" for="b-task-title">Tên việc · nội dung mẫu</label>
+          <textarea class="editor-title" id="b-task-title" readonly aria-label="Tên việc cố định">${escapeHtml(state.bTask.rawTitle)}</textarea>
+          ${bTaskFields()}
+        </div>
+        <div class="editor-actions"><button class="btn secondary" data-action="cancel-b-add">Hủy</button><button class="btn" data-action="save-b-add">Thêm vào Todo</button></div>`;
+    }
+
+    function bReviewScreen() {
+      const hasChoice = state.bTask.choice === "accepted" || state.bTask.choice === "rejected";
+      return `<div class="editor-top"><button class="back-button" data-action="cancel-b-review" aria-label="Quay lại Home">←</button><h2>Gợi ý làm rõ</h2><span></span></div>
+        <div class="screen-kicker"><span class="live-dot"></span> Todo đã thêm · bạn quyết định</div>
+        <div class="diff-card">
+          <div class="diff-title"><strong>AI đề xuất cụ thể hóa</strong><span class="diff-label">${hasChoice ? (state.bTask.choice === "accepted" ? "Đã chấp nhận" : "Đã từ chối") : "Chờ bạn chọn"}</span></div>
+          <div class="diff-line diff-old"><small>Bạn vừa thêm</small>${escapeHtml(state.bTask.rawTitle)}</div>
+          <div class="diff-line diff-new"><small>AI gợi ý · chưa thêm thông tin về hạn</small>${escapeHtml(state.bTask.suggestedTitle)}</div>
+          ${hasChoice
+            ? `<label class="editor-label" for="b-review-title">Tên việc · bạn có thể sửa tiếp</label><input class="task-title-input review-title-input" id="b-review-title" type="text" data-b-field="title" value="${escapeHtml(state.bTask.title)}" aria-label="Tên việc">`
+            : `<div class="diff-actions"><button class="btn small" data-action="accept-b-suggestion">Chấp nhận gợi ý</button><button class="btn small secondary" data-action="reject-b-suggestion">Từ chối gợi ý</button></div>`}
+          <p class="fixture-label">Gợi ý được dựng sẵn; đây không phải kết quả hiểu ngôn ngữ tự động.</p>
+        </div>
+        <div class="diff-card">
+          <strong class="question-label">Việc này có cần chờ kiểm tra nguồn số liệu không?</strong>
+          <div class="answer-group"><button class="answer-button" data-b-relation="yes" aria-pressed="${state.bTask.relation === "yes"}">Có</button><button class="answer-button" data-b-relation="no" aria-pressed="${state.bTask.relation === "no"}">Không</button><button class="answer-button" data-b-relation="unknown" aria-pressed="${state.bTask.relation === "unknown"}">Chưa biết</button></div>
+        </div>
+        <div class="reminder-editor">${bTaskFields()}</div>
+        <div class="editor-actions"><button class="btn secondary" data-action="cancel-b-review">Hủy</button><button class="btn" data-action="save-b-review">Lưu thay đổi</button></div>`;
+    }
+
+    function draftTaskCard(id, position = null, isPriority = false) {
+      const task = taskById(id);
+      const value = draftValue(id);
+      const reasonVisible = state.expandedReasons.has(id);
+      const priority = isPriority ? " priority" : "";
+      const hasReason = reasonVisible ? " has-reason" : "";
+      return `<article class="draft-row${priority}${hasReason}" ${isPriority ? `data-priority="${id}" data-position="${position}" tabindex="0"` : ""}>
+        <div class="draft-row-top">
+          <input class="task-title-input draft-title-input" type="text" data-draft-title="${id}" value="${escapeHtml(value.title)}" aria-label="Tên việc">
+          ${isPriority ? `<button class="priority-explain" data-info="${id}" aria-label="Giải thích vì sao xếp thứ tự này">i</button>` : ""}
+        </div>
+        <div class="task-source">Nguồn: ${escapeHtml(task.source)}</div>
+        <div class="task-meta">
+          <label>Ngày<input type="date" data-due-date="${id}" value="${escapeHtml(value.dueDate || "")}" aria-label="Ngày đến hạn"></label>
+          <label>Giờ<input type="time" data-due-time="${id}" value="${escapeHtml(value.dueTime || "")}" aria-label="Giờ đến hạn"></label>
+          ${isPriority ? `<span class="rank-controls"><button class="icon-button" data-move="${id}" data-direction="-1" aria-label="Đưa việc lên trước" ${position === 1 ? "disabled" : ""}>↑</button><button class="icon-button" data-move="${id}" data-direction="1" aria-label="Đưa việc xuống sau" ${position === state.order.length ? "disabled" : ""}>↓</button></span>` : ""}
+        </div>
+        ${!value.dueDate ? `<div class="uncertainty">Chưa có ngày đến hạn trong ghi chú</div>` : ""}
+        ${isPriority ? `<div class="priority-reason">${escapeHtml(rankReason(id))}</div><div class="hold-hint">Nhấn giữ / chạm ⓘ · hover trên máy tính để xem căn cứ</div>` : ""}
+      </article>`;
+    }
+
+    function clarificationModal() {
+      const titleText = state.clarify.title === "accepted" ? state.editedAnalysis : taskById("analysis").title;
+      return `<div class="clarify-modal" role="dialog" aria-modal="true" aria-labelledby="clarify-heading">
+        <button class="modal-close" data-action="close-clarification" aria-label="Đóng">×</button>
+        <h2 id="clarify-heading">AI muốn làm rõ một chỗ</h2>
+        <p>Todo nháp vẫn dùng được. AI không tự sửa hay đặt hạn; bạn chọn từng thay đổi.</p>
+        <article class="diff-card">
+          <div class="diff-title"><strong>Dòng viết tắt</strong><span class="diff-label">${state.clarify.title === "accepted" ? "Đã duyệt" : state.clarify.title === "rejected" ? "Đã bỏ" : "Gợi ý"}</span></div>
+          <div class="diff-line diff-old"><small>Trong ghi chú</small>An: “brainstorm NX 2 nhóm; BC cột? trước slide?”</div>
+          <div class="diff-line diff-new"><small>AI đề xuất · chưa có hạn</small>${escapeHtml(titleText)}</div>
+          ${state.clarify.title === "editing" ? `<textarea class="edit-area" id="analysis-edit" aria-label="Sửa tên việc">${escapeHtml(state.editedAnalysis)}</textarea><div class="diff-actions"><button class="btn small" data-action="save-edit">Dùng nội dung đã sửa</button><button class="btn small secondary" data-action="cancel-edit">Hủy sửa</button></div>` : ""}
+          <div class="diff-actions"><button class="btn small" data-action="accept-title">Dùng gợi ý</button><button class="btn small secondary" data-action="edit-title">Sửa</button><button class="btn small danger" data-action="reject-title">Bỏ gợi ý</button></div>
+        </article>
+        <article class="diff-card">
+          <div class="diff-title"><strong>Quan hệ với phần slide</strong><span class="status-chip">${state.clarify.relation === "pending" ? "Chưa trả lời" : state.clarify.relation === "unknown" ? "Chưa biết" : "Đã trả lời"}</span></div>
+          <p class="screen-copy" style="margin:8px 0 0">Việc kiểm tra nguồn có cần xong trước khi Bình hoàn thiện slide không?</p>
+          <div class="answer-group"><button class="answer-button" data-relation="yes" aria-pressed="${state.clarify.relation === "yes"}">Có</button><button class="answer-button" data-relation="no" aria-pressed="${state.clarify.relation === "no"}">Không</button><button class="answer-button" data-relation="unknown" aria-pressed="${state.clarify.relation === "unknown"}">Chưa biết</button></div>
+        </article>
+        <button class="btn full" data-action="close-clarification">Xong · quay lại Todo nháp</button>
+      </div>`;
+    }
+
+    function draftScreenB() {
+      return `<div class="draft-heading"><div><div class="screen-kicker"><span class="live-dot"></span> Option B · Todo nháp</div><h2>Việc cần theo dõi</h2><p>An tạo danh sách trước; AI chỉ hỏi/làm rõ sau đó.</p></div><span class="pill amber">Chưa lưu</span></div>
+        ${state.clarifyAvailable ? `<div class="notification-card"><div class="notification-top"><div class="notification-icon">✦</div><div class="notification-copy"><strong>Có câu hỏi làm rõ</strong><small>Thông báo mô phỏng · không chặn thao tác</small></div></div><button class="btn small" style="margin-top:10px" data-action="open-clarification">Xem câu hỏi / diff</button></div>` : `<div class="banner"><span class="banner-symbol">↳</span><span>Thông báo làm rõ sẽ xuất hiện sau khi Todo nháp mở; bạn không phải chờ AI để tiếp tục.</span></div>`}
+        <div class="section-label"><span>Todo của An</span><span class="normal-case">${state.draftIds.length} việc</span></div>
+        <div class="task-list">${state.draftIds.map(id => draftTaskCard(id)).join("")}</div>
+        ${state.clarify.title !== "accepted" && state.clarify.title !== "rejected" ? `<div class="pending-task"><strong>Ứng viên chưa thêm</strong><p>Dòng viết tắt có thể là một việc; AI giữ ngoài Todo đến khi bạn duyệt.</p></div>` : ""}
+        <div class="draft-footer"><button class="btn full" data-action="save-draft">Lưu Todo</button><button class="text-button" style="margin-top:10px" data-action="return-home">Hủy · về Home</button></div>
+        ${state.clarifyOpen ? clarificationModal() : ""}`;
+    }
+
+    function draftScreenC() {
+      return `<div class="draft-heading"><div><div class="screen-kicker"><span class="live-dot"></span> Option C · Gợi ý AI</div><h2>Todo nháp</h2><p>AI nêu căn cứ; bạn có thể đổi nội dung và thứ tự.</p></div><span class="pill blue">Gợi ý tạm</span></div>
+        <div class="banner info"><span class="banner-symbol">i</span><span>Không áp dụng thứ tự cứng. Deadline/phụ thuộc chỉ được dùng khi ghi chú nêu rõ; thời lượng và lịch cá nhân hiện chưa có.</span></div>
+        <div class="section-label"><span>Thứ tự AI gợi ý</span><span class="normal-case">Nhấn giữ / hover để xem lý do</span></div>
+        <div class="task-list priority-list">${state.order.map((id, index) => draftTaskCard(id, index + 1, true)).join("")}</div>
+        ${state.clarify.title !== "accepted" && state.clarify.title !== "rejected" ? `<div class="pending-task"><strong>Chờ xác nhận · chưa xếp thứ tự</strong><p>${escapeHtml(state.editedAnalysis)} — AI chưa chắc nội dung dòng viết tắt hoặc quan hệ với slide. Bạn có thể thêm sau khi sửa/xác nhận, hoặc bỏ qua.</p>
+          ${state.clarify.title === "editing" ? `<textarea class="edit-area" id="analysis-edit" aria-label="Sửa tên việc">${escapeHtml(state.editedAnalysis)}</textarea><div class="diff-actions"><button class="btn small" data-action="c-save-ambiguous">Thêm bản đã sửa</button><button class="btn small secondary" data-action="cancel-edit">Hủy sửa</button></div>` : `<div class="diff-actions"><button class="btn small" data-action="c-add-ambiguous">Thêm vào Todo</button><button class="btn small secondary" data-action="edit-title">Sửa</button><button class="btn small danger" data-action="c-dismiss-ambiguous">Bỏ</button></div>`}
+        </div>` : ""}
+        <div class="draft-footer"><button class="btn full" data-action="save-draft">Lưu Todo theo thứ tự này</button><button class="text-button" style="margin-top:10px" data-action="return-home">Hủy · về Home</button></div>`;
+    }
+
+    function contextScreen() {
+      const description = state.mode === "A"
+        ? "Cuối ngày, AI chủ động nêu các việc có thể thuộc về An. An chọn, sửa và tự quyết định thứ tự."
+        : state.mode === "B"
+          ? "An tạo Todo nháp trước. AI gửi câu hỏi làm rõ sau đó, không chặn thao tác; mọi thay đổi đều hiện dạng diff."
+          : "An tạo Todo nháp trước. AI đưa thứ tự tạm thời cùng căn cứ và điều chưa biết; An có thể đổi thứ tự.";
+      return `
+        <div class="screen-kicker"><span class="live-dot"></span> Thứ Hai · cuối ngày · 17:00</div>
+        <h2 class="screen-title">Việc nào nên làm trước?</h2>
+        <p class="screen-copy">${description}</p>
+        <div class="scenario-card"><p>An vừa kết thúc buổi họp nhóm. Dựa trên ghi chú này, hãy quyết định việc nào của An cần theo dõi trước, ghi lại căn cứ cho lựa chọn và xử lý những chỗ chưa rõ theo cách bạn thấy phù hợp.</p>
+          <div class="scenario-meta"><span class="pill green">Cùng một nhiệm vụ A/B/C</span><span class="pill">Không có đáp án xếp hạng cố định</span></div>
+        </div>
+        ${noteCard()}
+        <div class="banner info"><span class="banner-symbol">i</span><span>Thời điểm thông báo là mô phỏng theo bối cảnh cuối ngày; prototype không gửi push thật.</span></div>
+        <div class="button-row"><button class="btn full" data-action="begin">${state.mode === "A" ? "Mô phỏng thông báo cuối ngày" : "Bắt đầu với ghi chú"} <span aria-hidden="true">→</span></button></div>`;
+    }
+
+    function taskInputCard(task, checked = true) {
+      const draft = state.drafts[task.id] || { title: task.title, due: task.due };
+      return `<article class="task-card">
+        <div class="task-top">
+          <label class="check-wrap"><input type="checkbox" data-select="${task.id}" ${checked ? "checked" : ""} aria-label="Chọn ${escapeHtml(task.title)}"></label>
+          <div class="task-main">
+            <input class="task-title-input" type="text" data-title="${task.id}" value="${escapeHtml(draft.title)}" aria-label="Tên việc">
+            <div class="task-source">Nguồn: ${escapeHtml(task.source)}</div>
+            <div class="task-meta"><input type="text" data-due="${task.id}" value="${escapeHtml(draft.due)}" aria-label="Thời hạn"><span class="pill ${task.confirmed ? "green" : "amber"}">${escapeHtml(task.tag)}</span></div>
+            ${task.id === "analysis" ? '<div class="uncertainty">AI chưa chắc đây là việc riêng hay cùng việc nhận xét</div>' : ""}
+          </div>
+        </div>
+      </article>`;
+    }
+
+    function captureScreen() {
+      return `
+        <div class="screen-kicker"><span class="live-dot"></span> Thông báo mô phỏng · 17:00</div>
+        <h2 class="screen-title">Có việc mới trong ghi chú</h2>
+        <p class="screen-copy">AI tìm thấy một số nội dung có thể là việc của An. Chưa có việc nào được thêm hoặc lưu.</p>
+        <article class="notification-card">
+          <div class="notification-top"><div class="notification-icon">✦</div><div class="notification-copy"><strong>Gọn việc · Đề xuất từ ghi chú họp</strong><small>Vừa xong · Bạn quyết định có thêm hay không</small></div></div>
+          <p class="notification-text">Có 2 việc được ghi rõ cho An và 1 dòng viết tắt cần kiểm tra. AI không tự tạo deadline cho phần chưa có hạn.</p>
+        </article>
+        <div class="section-label"><span>Đề xuất để An xem</span><span class="normal-case">Nguồn hiển thị cạnh từng việc</span></div>
+        <div class="task-list">${tasks.map(task => taskInputCard(task, state.selected.has(task.id))).join("")}</div>
+        <div class="banner warning"><span class="banner-symbol">?</span><span>Dòng “brainstorm NX 2 nhóm...” có thể là một việc, nhưng nội dung và quan hệ với slide chưa rõ. Bạn có thể bỏ qua.</span></div>
+        <div class="button-row"><button class="btn full" data-action="a-to-draft">Đưa việc đã chọn vào Todo nháp</button></div>
+        <button class="text-button" style="margin-top:11px" data-action="skip-to-manual">Bỏ đề xuất · tự làm thủ công</button>`;
+    }
+
+    function manualCreateScreen() {
+      const isB = state.mode === "B";
+      return `
+        <div class="screen-kicker"><span class="live-dot"></span> ${isB ? "An chủ động tạo Todo nháp" : "Todo nháp · chưa lưu"}</div>
+        <h2 class="screen-title">${isB ? "Thêm việc từ ghi chú" : "Các việc An muốn theo dõi"}</h2>
+        <p class="screen-copy">${isB ? "Chọn những việc bạn muốn đưa vào danh sách. AI chưa sửa nội dung; việc vẫn là bản nháp." : "Kiểm tra các việc đã chọn. Chạm để bỏ/chọn lại; mọi nội dung vẫn còn sửa được."}</p>
+        ${isB ? `<div class="task-list">${tasks.map(task => taskInputCard(task, state.selected.has(task.id))).join("")}</div>
+          <div class="banner"><span class="banner-symbol">↳</span><span>Sau khi tạo nháp, AI có thể gửi câu hỏi làm rõ riêng; bạn không phải chờ câu trả lời mới tiếp tục.</span></div>
+          <button class="btn full" data-action="b-create-draft">Thêm vào Todo nháp</button>`
+          : `<div class="task-list">${tasks.filter(task => state.selected.has(task.id)).map(task => taskInputCard(task, true)).join("") || '<div class="empty-note">Chưa chọn việc nào.</div>'}</div>
+          <div class="banner info"><span class="banner-symbol">i</span><span>Deadline, thời lượng và lịch cá nhân chỉ được dùng nếu có trong ghi chú; prototype không tự suy ra phần còn thiếu.</span></div>
+          <button class="btn full" data-action="c-propose">Nhờ AI gợi ý thứ tự</button>`}
+        <button class="text-button" style="margin-top:11px" data-action="back-context">Quay lại ghi chú</button>`;
+    }
+
+    function clarifyCardTitle() {
+      const status = state.clarify.title === "accepted" ? "Đã nhận gợi ý" : state.clarify.title === "rejected" ? "Đã bỏ gợi ý" : "Chưa quyết định";
+      const titleValue = state.clarify.title === "accepted" ? state.editedAnalysis : taskById("analysis").title;
+      return `<article class="diff-card">
+        <div class="diff-title"><strong>Dòng viết tắt có thể là một việc</strong><span class="diff-label">${status}</span></div>
+        <div class="diff-line diff-old"><small>Trong ghi chú</small>An: “brainstorm NX 2 nhóm; BC cột? trước slide?”</div>
+        <div class="diff-line diff-new"><small>AI đề xuất diễn giải · hạn vẫn để trống</small>${escapeHtml(titleValue)}</div>
+        ${state.clarify.title === "editing" ? `<textarea class="edit-area" id="analysis-edit" aria-label="Sửa tên việc">${escapeHtml(state.editedAnalysis)}</textarea><div class="diff-actions"><button class="btn small" data-action="save-edit">Dùng nội dung đã sửa</button><button class="btn small secondary" data-action="cancel-edit">Hủy sửa</button></div>` : ""}
+        <div class="diff-actions">
+          <button class="btn small" data-action="accept-title">Dùng gợi ý</button>
+          <button class="btn small secondary" data-action="edit-title">Sửa</button>
+          <button class="btn small danger" data-action="reject-title">Bỏ gợi ý</button>
+        </div>
+      </article>`;
+    }
+
+    function waitForClarificationScreen() {
+      return `
+        <div class="screen-kicker"><span class="live-dot"></span> Todo nháp · chưa lưu</div>
+        <h2 class="screen-title">Bạn có thể tiếp tục</h2>
+        <p class="screen-copy">Các việc đã được thêm vào Todo nháp. AI xử lý câu hỏi riêng sau đó; không bắt bạn chờ và không tự sửa danh sách.</p>
+        <div class="task-list">${getSelectedIds().map(id => taskInputCard(taskById(id), true)).join("") || '<div class="empty-note">Chưa chọn việc nào.</div>'}</div>
+        ${state.clarifyAvailable ? `<div class="notification-card" style="margin-top:11px"><div class="notification-top"><div class="notification-icon">✦</div><div class="notification-copy"><strong>AI có một câu hỏi làm rõ</strong><small>Todo nháp vẫn dùng được</small></div></div><button class="btn small" style="margin-top:10px" data-action="open-clarification">Xem câu hỏi</button></div>` : `<div class="banner"><span class="banner-symbol">…</span><span>Đang mô phỏng phản hồi bất đồng bộ; màn hình vẫn dùng được.</span></div>`}
+        <button class="btn full" style="margin-top:12px" data-action="b-dismiss">Tiếp tục, bỏ qua câu hỏi</button>`;
+    }
+
+    function clarifyRelationCard() {
+      const value = state.clarify.relation;
+      const status = value === "yes" ? "Có liên quan" : value === "no" ? "Không liên quan" : value === "unknown" ? "Chưa biết" : "Chưa trả lời";
+      return `<article class="diff-card">
+        <div class="diff-title"><strong>Quan hệ với phần slide</strong><span class="diff-label">${status}</span></div>
+        <p class="screen-copy" style="margin:8px 0 0">Ghi chú chưa nói rõ: việc kiểm tra nguồn có cần xong trước khi Bình hoàn thiện slide không?</p>
+        <div class="answer-group" role="group" aria-label="Làm rõ quan hệ phụ thuộc">
+          <button class="answer-button" data-relation="yes" aria-pressed="${value === "yes"}">Có, cần trước</button>
+          <button class="answer-button" data-relation="no" aria-pressed="${value === "no"}">Không</button>
+          <button class="answer-button" data-relation="unknown" aria-pressed="${value === "unknown"}">Chưa biết</button>
+        </div>
+        <div class="fixture-label">Câu trả lời là thông tin người dùng cung cấp; AI không tự xác nhận thay.</div>
+      </article>`;
+    }
+
+    function clarifyScreen() {
+      return `
+        <div class="screen-kicker"><span class="live-dot"></span> Thông báo AI · không chặn thao tác</div>
+        <h2 class="screen-title">Có chỗ cần làm rõ</h2>
+        <p class="screen-copy">Todo nháp đã được tạo. AI gửi câu hỏi sau đó; không có bước chờ sinh nội dung. Mỗi thay đổi đều cần bạn duyệt.</p>
+        <div class="banner warning"><span class="banner-symbol">!</span><span>AI không tự đặt hạn hay tự quyết định dòng viết tắt có phải việc của An.</span></div>
+        ${clarifyCardTitle()}
+        ${clarifyRelationCard()}
+        <button class="btn full" data-action="b-review">Xem Todo nháp và tiếp tục</button>
+        <button class="text-button" style="margin-top:11px" data-action="b-dismiss">Bỏ qua câu hỏi, tự sửa Todo</button>`;
+    }
+
+    function rankReason(taskId) {
+      if (taskId === "survey") return "Deadline được ghi rõ vào thứ Năm 15/10, 23:00. Ghi chú còn nói Bình hoàn thiện slide sau khi nhận số liệu, nên việc gửi số liệu có thể mở đường cho phần việc đó.";
+      if (taskId === "sources") {
+        if (state.clarify.relation === "yes") return "Bạn vừa xác nhận việc này cần xong trước phần slide. Deadline vẫn chưa có; hãy cân nhắc mức độ cần thiết và thời lượng bạn dự kiến.";
+        if (state.clarify.relation === "no") return "Bạn vừa xác nhận việc này không phải điều kiện để Bình làm slide. Ghi chú không nêu deadline hay thời lượng.";
+        return "Ghi chú không nêu deadline, thời lượng hoặc quan hệ phụ thuộc rõ ràng. Thứ tự này chỉ là tạm thời.";
+      }
+      if (state.clarify.title === "accepted") return "Bạn đã thêm việc này từ dòng viết tắt. Có thể để phần brainstorm sau các việc đã rõ bước làm; ghi chú chưa nêu thời lượng hoặc deadline nên thứ tự vẫn chỉ là gợi ý tạm.";
+      return "Đây là cách AI diễn giải một dòng viết tắt. Chưa đủ căn cứ để xác nhận nội dung hoặc người phụ trách; không nên đưa vào thứ tự chắc chắn.";
+    }
+
+    function rankCard(taskId, index, mode) {
+      const task = taskById(taskId);
+      const name = taskTitle(taskId);
+      const due = state.drafts[taskId]?.due || task.due;
+      const expanded = state.expandedReasons.has(taskId);
+      const extraClass = expanded ? " explained" : "";
+      return `<article class="rank-card${extraClass}" data-rank-card="${taskId}" data-index="${index}" tabindex="0">
+        <div class="rank-top"><div class="rank-name">${escapeHtml(name)}</div>${mode === "C" ? `<button class="info-button" data-info="${taskId}" aria-label="Giải thích thứ tự cho ${escapeHtml(name)}" aria-expanded="${expanded}">i</button>` : ""}</div>
+        <div class="rank-details"><span class="pill ${taskId === "survey" ? "green" : "amber"}">${escapeHtml(due)}</span>
+          <div class="rank-controls"><button class="icon-button" data-move="${taskId}" data-direction="-1" aria-label="Đưa lên trước" ${index === 0 ? "disabled" : ""}>↑</button><button class="icon-button" data-move="${taskId}" data-direction="1" aria-label="Đưa xuống sau" ${index === state.order.length - 1 ? "disabled" : ""}>↓</button></div>
+        </div>
+        ${mode === "C" ? `<div class="rank-reason">${escapeHtml(rankReason(taskId))}</div>` : ""}
+        <div class="hold-hint">${mode === "C" ? "Nhấn giữ / chạm ⓘ · hover trên máy tính để xem căn cứ" : "Bạn tự chọn thứ tự · dùng mũi tên để đổi"}</div>
+      </article>`;
+    }
+
+    function rankScreen(isAi = false) {
+      const orderedIds = state.order.filter(id => id !== "analysis" || state.clarify.title === "accepted");
+      const modeLabel = isAi ? "AI đưa thứ tự tạm thời" : "An tự xếp thứ tự";
+      const description = isAi
+        ? "Gợi ý dựa trên deadline và quan hệ được ghi rõ. Không có thời lượng hoặc lịch cá nhân nên đây không phải thứ tự tối ưu."
+        : "Thứ tự này do bạn quyết định. AI không tự xếp hay áp đặt deadline.";
+      return `
+        <div class="screen-kicker"><span class="live-dot"></span> ${modeLabel}</div>
+        <h2 class="screen-title">${isAi ? "Một thứ tự có thể cân nhắc" : "Bạn muốn làm việc nào trước?"}</h2>
+        <p class="screen-copy">${description}</p>
+        ${isAi ? `<div class="banner info"><span class="banner-symbol">i</span><span>Không dùng quy tắc cứng “việc dễ trước” hay “brainstorm sau”. Xem căn cứ từng việc rồi tự đổi thứ tự nếu cần.</span></div>` : ""}
+        <div class="section-label"><span>Todo nháp · chưa lưu</span><span class="normal-case">${orderedIds.length} việc</span></div>
+        ${orderedIds.length ? `<div class="rank-list" data-autonomy="${isAi ? "ai" : "manual"}">${orderedIds.map((id, index) => rankCard(id, index, isAi ? "C" : "manual")).join("")}</div>` : '<div class="empty-note">Chưa có việc nào được chọn.</div>'}
+        ${isAi && state.clarify.title !== "accepted" && state.clarify.title !== "rejected" ? `<div class="pending-task"><strong>Ứng viên chưa xác nhận · không tự đưa vào thứ tự</strong><p>${escapeHtml(state.editedAnalysis)} — dòng ghi tắt có thể mô tả một việc cần brainstorm, nhưng AI chưa biết chắc nội dung hoặc quan hệ với slide. Bạn có thể thêm vào nháp sau khi sửa/xác nhận, hoặc bỏ qua.</p><div class="diff-actions"><button class="btn small" data-action="c-add-ambiguous">Thêm vào Todo nháp</button><button class="btn small secondary" data-action="c-dismiss-ambiguous">Bỏ ứng viên</button></div></div>` : ""}
+        ${isAi ? `<div class="banner warning"><span class="banner-symbol">?</span><span>Chưa có thời lượng làm và lịch cá nhân. Ghi chú cũng chưa khẳng định việc kiểm tra nguồn là điều kiện để gửi số liệu.</span></div>` : ""}
+        <div class="button-row"><button class="btn full" data-action="save-todo">Lưu Todo theo thứ tự này</button></div>
+        <button class="text-button" style="margin-top:11px" data-action="back-context">Quay lại ghi chú</button>`;
+    }
+
+    function savedScreen() {
+      const ordered = state.order.filter(id => id !== "analysis" || state.clarify.title === "accepted");
+      return `
+        <div class="success-mark" aria-hidden="true">✓</div>
+        <div class="screen-kicker" style="margin-top:12px">Todo đã lưu trong phiên prototype</div>
+        <h2 class="screen-title">Bạn đã chọn thứ tự</h2>
+        <p class="screen-copy">Không có việc nào được gửi sang lịch hay dịch vụ bên ngoài. Dữ liệu chỉ nằm trong phiên trình duyệt này.</p>
+        <article class="result-card"><h3>Danh sách của An</h3>${ordered.map((id, index) => {
+          const task = taskById(id);
+          const name = taskTitle(id);
+          return `<div class="result-row"><span class="result-num">${index + 1}</span><div><strong>${escapeHtml(name)}</strong><small>${escapeHtml(state.drafts[id]?.due || task.due)}</small></div></div>`;
+        }).join("")}</article>
+        ${state.clarify.title !== "accepted" ? `<div class="pending-task"><strong>Chưa đưa vào danh sách</strong><p>Dòng viết tắt vẫn cần xác nhận trước khi xem là việc của An.</p></div>` : ""}
+        <div class="button-row"><button class="btn full" data-action="reset">Thử lại option ${state.mode}</button></div>
+        <button class="text-button" style="margin-top:11px" data-action="back-context">Quay về ghi chú</button>`;
+    }
+
+    function initializeDrafts(ids) {
+      state.draftIds = [...ids];
+      state.order = [...ids];
+      state.drafts = {};
+      ids.forEach(id => {
+        const task = taskById(id);
+        state.drafts[id] = { title: task.title, dueDate: task.dueDate, dueTime: task.dueTime, reminder: "none", repeat: "none" };
+      });
+    }
+
+    function saveDraftFields() {
+      screen.querySelectorAll("[data-draft-title]").forEach(input => {
+        const id = input.dataset.draftTitle;
+        state.drafts[id] = { ...draftValue(id), title: input.value.trim() || taskById(id).title };
+      });
+      screen.querySelectorAll("[data-due-date]").forEach(input => {
+        const id = input.dataset.dueDate;
+        state.drafts[id] = { ...draftValue(id), dueDate: input.value };
+      });
+      screen.querySelectorAll("[data-due-time]").forEach(input => {
+        const id = input.dataset.dueTime;
+        state.drafts[id] = { ...draftValue(id), dueTime: input.value };
+      });
+    }
+
+    function addAmbiguousDraft() {
+      if (!state.draftIds.includes("analysis")) state.draftIds.push("analysis");
+      if (!state.order.includes("analysis")) state.order.push("analysis");
+      state.drafts.analysis = {
+        title: state.editedAnalysis,
+        dueDate: "",
+        dueTime: ""
+      };
+      state.selected.add("analysis");
+      state.clarify.title = "accepted";
+    }
+
+    function runWorkflowAction(action) {
+      if (action === "show-push") {
+        state.notificationVisible = true;
+        render();
+      } else if (action === "dismiss-push") {
+        state.notificationVisible = false;
+        render();
+      } else if (action === "open-push") {
+        state.notificationVisible = false;
+        state.toast = null;
+        if (state.mode === "A") {
+          state.stage = "chat";
+          render();
+        } else if (state.mode === "B") {
+          if (state.savedIds.has("manual-b")) {
+            state.stage = "b-review";
+          } else {
+            state.bTask = newBTask();
+            state.stage = "b-add";
+          }
+          render();
+        } else {
+          initializeDrafts(["survey", "sources", "analysis"]);
+          state.stage = `draft-${state.mode}`;
+          state.clarifyAvailable = false;
+          render();
+        }
+      } else if (action === "start-b-add") {
+        state.bTask = newBTask();
+        state.stage = "b-add";
+        state.notificationVisible = false;
+        state.toast = null;
+        render();
+      } else if (action === "save-b-add") {
+        state.savedTodos.push({
+          id: state.bTask.id,
+          title: state.bTask.rawTitle,
+          dueDate: state.bTask.dueDate,
+          dueTime: state.bTask.dueTime,
+          reminder: state.bTask.reminder,
+          repeat: state.bTask.repeat
+        });
+        state.savedIds.add(state.bTask.id);
+        state.stage = "home";
+        state.notificationVisible = false;
+        state.toast = {
+          title: "Gọn việc · Có gợi ý làm rõ việc mới",
+          body: `Bạn vừa thêm “${state.bTask.rawTitle}”. AI gợi ý: “${state.bTask.suggestedTitle}”.`,
+          action: "review-b-task"
+        };
+        render();
+      } else if (action === "review-b-task") {
+        state.toast = null;
+        state.stage = "b-review";
+        render();
+      } else if (action === "accept-b-suggestion" || action === "reject-b-suggestion") {
+        state.bTask.choice = action === "accept-b-suggestion" ? "accepted" : "rejected";
+        state.bTask.title = action === "accept-b-suggestion" ? state.bTask.suggestedTitle : state.bTask.rawTitle;
+        render();
+      } else if (action === "save-b-review") {
+        const savedTask = state.savedTodos.find(item => item.id === state.bTask.id);
+        if (!savedTask) throw new Error("Không tìm thấy việc B đã thêm để lưu chỉnh sửa.");
+        Object.assign(savedTask, {
+          title: state.bTask.title,
+          dueDate: state.bTask.dueDate,
+          dueTime: state.bTask.dueTime,
+          reminder: state.bTask.reminder,
+          repeat: state.bTask.repeat
+        });
+        state.stage = "home";
+        state.toast = null;
+        render();
+      } else if (action === "cancel-b-add") {
+        state.bTask = null;
+        state.stage = "home";
+        render();
+      } else if (action === "cancel-b-review") {
+        const savedTask = state.savedTodos.find(item => item.id === state.bTask.id);
+        if (savedTask) {
+          state.bTask = {
+            ...state.bTask,
+            title: savedTask.title,
+            dueDate: savedTask.dueDate,
+            dueTime: savedTask.dueTime,
+            reminder: savedTask.reminder,
+            repeat: savedTask.repeat
+          };
+        }
+        state.stage = "home";
+        render();
+      } else if (action === "return-home") {
+        state.stage = "home";
+        state.notificationVisible = false;
+        state.toast = null;
+        state.clarifyOpen = false;
+        render();
+      } else if (action === "open-clarification") {
+        state.toast = null;
+        state.clarifyOpen = true;
+        render();
+      } else if (action === "close-clarification") {
+        state.clarifyOpen = false;
+        render();
+      } else if (action === "accept-title") {
+        state.editedAnalysis = state.editedAnalysis || taskById("analysis").title;
+        addAmbiguousDraft();
+        state.clarifyOpen = false;
+        render();
+      } else if (action === "edit-title") {
+        state.clarify.title = "editing";
+        render();
+      } else if (action === "save-edit") {
+        state.editedAnalysis = screen.querySelector("#analysis-edit")?.value.trim() || taskById("analysis").title;
+        addAmbiguousDraft();
+        state.clarifyOpen = false;
+        render();
+      } else if (action === "cancel-edit") {
+        state.clarify.title = "pending";
+        render();
+      } else if (action === "reject-title" || action === "c-dismiss-ambiguous") {
+        state.clarify.title = "rejected";
+        state.draftIds = state.draftIds.filter(id => id !== "analysis");
+        state.order = state.order.filter(id => id !== "analysis");
+        state.clarifyOpen = false;
+        render();
+      } else if (action === "c-add-ambiguous") {
+        addAmbiguousDraft();
+        render();
+      } else if (action === "save-single") {
+        const task = taskById(state.singleDraftId);
+        const title = screen.querySelector("#single-title")?.value.trim() || task.title;
+        const dueDate = screen.querySelector("#single-date")?.value || "";
+        const dueTime = screen.querySelector("#single-time")?.value || "";
+        state.savedTodos.push({ id: task.id, title, dueDate, dueTime });
+        state.savedIds.add(task.id);
+        state.drafts[task.id] = { title, dueDate, dueTime };
+        state.stage = state.draftOrigin === "chat" ? "chat" : "home";
+        state.singleDraftId = null;
+        render();
+      } else if (action === "cancel-single") {
+        state.stage = state.draftOrigin === "chat" ? "chat" : "home";
+        state.singleDraftId = null;
+        render();
+      } else if (action === "save-draft") {
+        saveDraftFields();
+        const ids = state.mode === "C" ? state.order : state.draftIds;
+        state.savedTodos = ids.map(id => {
+          const value = draftValue(id);
+          state.savedIds.add(id);
+          return { id, title: value.title, dueDate: value.dueDate, dueTime: value.dueTime, reminder: value.reminder || "none", repeat: value.repeat || "none" };
+        });
+        state.stage = "home";
+        state.notificationVisible = false;
+        state.clarifyOpen = false;
+        state.toast = null;
+        render();
+      } else if (action === "c-move-up") {
+        moveTask(action.target, -1);
+      } else if (action === "c-move-down") {
+        moveTask(action.target, 1);
+      } else if (action === "dismiss-toast") {
+        state.toast = null;
+        render();
+      } else {
+        return false;
+      }
+      return true;
+    }
+
+    function render() {
+      updateModeButtons();
+      const screens = {
+        home: homeScreen,
+        chat: chatScreen,
+        "single-draft": singleTaskDraftScreen,
+        "b-add": bAddScreen,
+        "b-review": bReviewScreen,
+        "draft-B": draftScreenB,
+        "draft-C": draftScreenC
+      };
+      screen.innerHTML = (screens[state.stage] || homeScreen)();
+      if (state.stage === "home" && state.notificationVisible) {
+        toastRoot.innerHTML = pushBanner();
+      } else {
+        toastRoot.innerHTML = state.toast ? `<div class="toast"><div class="notification-icon">✦</div><p><strong>${escapeHtml(state.toast.title)}</strong>${escapeHtml(state.toast.body)}</p>${state.toast.action ? `<button class="btn small" data-action="${state.toast.action}">Mở</button>` : ""}<button data-action="dismiss-toast" aria-label="Đóng">×</button></div>` : "";
+      }
+    }
+
+    function showToast(title, body) {
+      state.toast = { title, body, action: "open-clarification" };
+      render();
+      window.setTimeout(() => {
+        if (state.toast?.title === title) {
+          state.toast = null;
+          render();
+        }
+      }, 5200);
+    }
+
+    function startCurrentMode() {
+      state.toast = null;
+      if (state.mode === "A") {
+        state.stage = "a-notice";
+        render();
+      } else {
+        state.stage = state.mode === "B" ? "b-create" : "c-create";
+        render();
+      }
+    }
+
+    function getSelectedIds() {
+      return tasks.filter(task => state.selected.has(task.id)).map(task => task.id);
+    }
+
+    function saveInputsFromDom() {
+      screen.querySelectorAll("[data-title]").forEach(input => {
+        const id = input.dataset.title;
+        state.drafts[id] = state.drafts[id] || {};
+        state.drafts[id].title = input.value.trim() || taskById(id).title;
+      });
+      screen.querySelectorAll("[data-due]").forEach(input => {
+        const id = input.dataset.due;
+        state.drafts[id] = state.drafts[id] || {};
+        state.drafts[id].due = input.value.trim() || taskById(id).due;
+      });
+    }
+
+    function enterManualRank(stage) {
+      saveInputsFromDom();
+      const ids = getSelectedIds();
+      state.order = ids.filter(id => id !== "analysis" || state.clarify.title === "accepted");
+      if (state.clarify.title === "accepted" && ids.includes("analysis") && !state.order.includes("analysis")) state.order.push("analysis");
+      state.stage = stage;
+      state.toast = null;
+      render();
+    }
+
+    function moveTask(id, direction) {
+      const index = state.order.indexOf(id);
+      const next = index + direction;
+      if (index < 0 || next < 0 || next >= state.order.length) return;
+      [state.order[index], state.order[next]] = [state.order[next], state.order[index]];
+      render();
+    }
+
+    function applyAction(action, target) {
+      if (action === "begin") startCurrentMode();
+      else if (action === "a-to-draft") enterManualRank("a-rank");
+      else if (action === "skip-to-manual") {
+        state.selected = new Set(["survey", "sources"]);
+        enterManualRank("a-rank");
+      }
+      else if (action === "b-create-draft") {
+        saveInputsFromDom();
+        state.order = getSelectedIds().filter(id => id !== "analysis");
+        state.stage = "b-wait";
+        render();
+        window.setTimeout(() => {
+          state.clarifyAvailable = true;
+          showToast("Gọn việc · Có câu hỏi làm rõ", "Một dòng ghi tắt hoặc quan hệ việc chưa rõ. Bạn có thể xử lý sau; Todo nháp vẫn dùng được.");
+        }, 450);
+      }
+      else if (action === "open-clarification") {
+        saveInputsFromDom();
+        state.toast = null;
+        state.stage = "b-clarify";
+        render();
+      }
+      else if (action === "b-review") {
+        state.order = getSelectedIds().filter(id => id !== "analysis" || state.clarify.title === "accepted");
+        if (state.clarify.title === "accepted" && !state.order.includes("analysis")) state.order.push("analysis");
+        state.stage = "b-rank";
+        render();
+      }
+      else if (action === "b-dismiss") {
+        saveInputsFromDom();
+        state.stage = "b-rank";
+        state.order = getSelectedIds().filter(id => id !== "analysis");
+        render();
+      }
+      else if (action === "c-propose") {
+        saveInputsFromDom();
+        state.order = getSelectedIds().filter(id => id !== "analysis");
+        state.stage = "c-rank";
+        render();
+      }
+      else if (action === "c-add-ambiguous") {
+        state.clarify.title = "accepted";
+        state.selected.add("analysis");
+        state.order.push("analysis");
+        render();
+      }
+      else if (action === "c-dismiss-ambiguous") {
+        state.clarify.title = "rejected";
+        state.selected.delete("analysis");
+        state.order = state.order.filter(id => id !== "analysis");
+        render();
+      }
+      else if (action === "accept-title") {
+        state.clarify.title = "accepted";
+        state.editedAnalysis = screen.querySelector("#analysis-edit")?.value || state.editedAnalysis;
+        state.selected.add("analysis");
+        if (!state.order.includes("analysis")) state.order.push("analysis");
+        render();
+      }
+      else if (action === "edit-title") {
+        state.clarify.title = "editing";
+        render();
+        screen.querySelector("#analysis-edit")?.focus();
+      }
+      else if (action === "save-edit") {
+        state.editedAnalysis = screen.querySelector("#analysis-edit")?.value.trim() || state.editedAnalysis;
+        state.clarify.title = "accepted";
+        state.selected.add("analysis");
+        if (!state.order.includes("analysis")) state.order.push("analysis");
+        render();
+      }
+      else if (action === "cancel-edit") {
+        state.clarify.title = "pending";
+        render();
+      }
+      else if (action === "reject-title") {
+        state.clarify.title = "rejected";
+        state.order = state.order.filter(id => id !== "analysis");
+        render();
+      }
+      else if (action === "save-todo") {
+        state.saved = true;
+        state.stage = "saved";
+        state.toast = null;
+        render();
+      }
+      else if (action === "back-context") resetState(state.mode);
+      else if (action === "reset") resetState(state.mode);
+      else if (action === "dismiss-toast") {
+        state.toast = null;
+        render();
+      }
+    }
+
+    document.addEventListener("click", event => {
+      const modeButton = event.target.closest("[data-mode]");
+      if (modeButton) {
+        resetState(modeButton.dataset.mode);
+        return;
+      }
+      const taskSuggestion = event.target.closest("[data-add-task]");
+      if (taskSuggestion) {
+        event.preventDefault();
+        const id = taskSuggestion.dataset.addTask;
+        const task = taskById(id);
+        state.singleDraftId = id;
+        state.draftOrigin = "chat";
+        state.drafts[id] = { title: task.title, dueDate: task.dueDate, dueTime: task.dueTime };
+        state.stage = "single-draft";
+        render();
+        return;
+      }
+      const actionButton = event.target.closest("[data-action]");
+      if (actionButton) {
+        if (runWorkflowAction(actionButton.dataset.action)) return;
+        applyAction(actionButton.dataset.action, actionButton);
+        return;
+      }
+      const relationButton = event.target.closest("[data-relation]");
+      if (relationButton) {
+        state.clarify.relation = relationButton.dataset.relation;
+        render();
+        return;
+      }
+      const bRelationButton = event.target.closest("[data-b-relation]");
+      if (bRelationButton) {
+        state.bTask.relation = bRelationButton.dataset.bRelation;
+        render();
+        return;
+      }
+      const infoButton = event.target.closest("[data-info]");
+      if (infoButton) {
+        const id = infoButton.dataset.info;
+        state.expandedReasons.has(id) ? state.expandedReasons.delete(id) : state.expandedReasons.add(id);
+        render();
+        return;
+      }
+      const moveButton = event.target.closest("[data-move]");
+      if (moveButton) {
+        moveTask(moveButton.dataset.move, Number(moveButton.dataset.direction));
+      }
+    });
+
+    document.addEventListener("change", event => {
+      if (event.target.matches("[data-select]")) {
+        event.target.checked ? state.selected.add(event.target.dataset.select) : state.selected.delete(event.target.dataset.select);
+      }
+      if (event.target.matches("[data-relation]")) state.clarify.relation = event.target.dataset.relation;
+    });
+
+    document.addEventListener("input", event => {
+      if (event.target.matches('[data-title="analysis"]')) state.editedAnalysis = event.target.value;
+      if (event.target.matches("#analysis-edit")) state.editedAnalysis = event.target.value;
+      if (event.target.matches("[data-draft-title]")) {
+        const id = event.target.dataset.draftTitle;
+        state.drafts[id] = { ...draftValue(id), title: event.target.value };
+      }
+      if (event.target.matches("[data-due-date]")) {
+        const id = event.target.dataset.dueDate;
+        state.drafts[id] = { ...draftValue(id), dueDate: event.target.value };
+      }
+      if (event.target.matches("[data-due-time]")) {
+        const id = event.target.dataset.dueTime;
+        state.drafts[id] = { ...draftValue(id), dueTime: event.target.value };
+      }
+      if (event.target.matches("[data-b-field]")) state.bTask[event.target.dataset.bField] = event.target.value;
+    });
+
+    document.addEventListener("change", event => {
+      if (event.target.matches("[data-b-field]")) state.bTask[event.target.dataset.bField] = event.target.value;
+    });
+
+    let holdTimer;
+    let heldCard;
+    document.addEventListener("pointerdown", event => {
+      const card = event.target.closest("[data-priority]");
+      if (!card || event.target.closest("button")) return;
+      heldCard = card;
+      card.classList.add("hold-active");
+      holdTimer = window.setTimeout(() => {
+        card.classList.remove("hold-active");
+        const id = card.dataset.priority;
+        state.expandedReasons.add(id);
+        render();
+      }, 520);
+    });
+    ["pointerup", "pointercancel", "pointerleave"].forEach(type => document.addEventListener(type, () => {
+      window.clearTimeout(holdTimer);
+      heldCard?.classList.remove("hold-active");
+    }));
+
+    let homeDragTimer;
+    let homeDragging;
+    document.addEventListener("pointerdown", event => {
+      const handle = event.target.closest("[data-home-drag]");
+      if (!handle || (event.pointerType === "mouse" && event.button !== 0)) return;
+      const row = handle.closest("[data-home-task]");
+      if (!row) return;
+      event.preventDefault();
+      homeDragTimer = window.setTimeout(() => {
+        homeDragging = { id: row.dataset.homeTask, row, handle };
+        row.classList.add("dragging");
+        handle.setAttribute("aria-grabbed", "true");
+      }, 240);
+    });
+    document.addEventListener("pointermove", event => {
+      if (!homeDragging) return;
+      const over = document.elementFromPoint(event.clientX, event.clientY)?.closest("[data-home-task]");
+      if (!over || over === homeDragging.row || over.parentElement !== homeDragging.row.parentElement) return;
+      const midpoint = over.getBoundingClientRect().top + over.getBoundingClientRect().height / 2;
+      const insertAfter = event.clientY >= midpoint;
+      const next = insertAfter ? over.nextElementSibling : over;
+      if (next !== homeDragging.row && next !== homeDragging.row.nextElementSibling) {
+        homeDragging.row.parentElement.insertBefore(homeDragging.row, next);
+      }
+      screen.querySelectorAll(".home-task.drag-target").forEach(row => row.classList.remove("drag-target"));
+      over.classList.add("drag-target");
+    });
+    ["pointerup", "pointercancel"].forEach(type => document.addEventListener(type, () => {
+      window.clearTimeout(homeDragTimer);
+      if (!homeDragging) return;
+      homeDragging.handle.removeAttribute("aria-grabbed");
+      homeDragging.row.classList.remove("dragging");
+      screen.querySelectorAll(".home-task.drag-target").forEach(row => row.classList.remove("drag-target"));
+      const order = [...screen.querySelectorAll("[data-home-task]")].map(row => row.dataset.homeTask);
+      state.savedTodos = order.map(id => state.savedTodos.find(item => item.id === id)).filter(Boolean);
+      homeDragging = null;
+      render();
+    }));
+
+    document.getElementById("reset-side").addEventListener("click", () => resetState(state.mode));
+    render();
+  </script>
+</body>
+</html>
